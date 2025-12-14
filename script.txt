@@ -1,0 +1,28 @@
+# Exibe o processo que consome cpu em % e memoria em MB em tempo real via powershell
+
+$interval = 2   # intervalo em segundos
+
+# Captura inicial
+$prev = Get-Process | Select-Object Id, ProcessName, CPU
+
+while ($true) {
+    Start-Sleep -Seconds $interval
+    $curr = Get-Process | Select-Object Id, ProcessName, CPU, WorkingSet64
+
+    $cpuUsage = foreach ($p in $curr) {
+        $old = $prev | Where-Object Id -eq $p.Id
+        if ($old) {
+            $delta = $p.CPU - $old.CPU
+            $percent = [math]::Round(($delta / $interval) * 100 / $env:NUMBER_OF_PROCESSORS,2)
+            [PSCustomObject]@{
+                Processo     = $p.ProcessName
+                "%CPU"       = $percent
+                "Memória(MB)"= [math]::Round($p.WorkingSet64/1MB,2)
+            }
+        }
+    }
+
+    Clear-Host
+    $cpuUsage | Sort-Object "%CPU" -Descending | Select-Object -First 20 | Format-Table -AutoSize
+    $prev = $curr
+}
